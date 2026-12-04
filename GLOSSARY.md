@@ -8,12 +8,20 @@ The central identity provider authenticates people for independently operated ap
 A person's identity at the central authentication provider. It is distinct from an application's user record for that person.
 _Avoid_: Shared application user
 
+**Central Profile**:
+The shared user-chosen display name, verified contact email, and optional image of a **Central Identity**. **Central Identity** owns these values; **Relying Parties** keep copies separate from application-specific information.
+_Avoid_: Shared application profile
+
 **Application User**:
 An application's record for a person, with its own identifier, data, and access rules. A person can have a central identity without being a user of every application.
 _Avoid_: Application account, shared user
 
+**Just-in-Time Provisioning**:
+Creation of a new **Application User** by a **Relying Party** for an eligible **Central Identity** at first sign-in. It does not establish a link to an existing user or grant application permissions.
+_Avoid_: Central enrollment
+
 **Identity Link**:
-The association between one central identity and one application user, established only after proof of control of both when linking an existing user. A matching email address alone is not proof.
+The association between one **Central Identity**, identified by its validated issuer and subject, and one **Application User**. Linking an existing user requires proof of control of both; a matching email address alone is not proof.
 _Avoid_: Email match
 
 **Central SSO Session**:
