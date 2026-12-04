@@ -54,3 +54,6 @@ yarn-error.log*
 **/*.log
 package-lock.json
 **/*.bun
+
+# Agent verification artifacts
+/verification-evidence/
