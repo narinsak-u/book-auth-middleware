@@ -4,7 +4,7 @@ Disabling a Central Identity stops new central sign-ins and ends its Central SSO
 
 We preserve independent session ownership rather than introduce cross-application logout or event infrastructure. The operational cost is that a compromised existing Application Session may persist until its application revokes or expires it; central disablement alone must never be presented as global logout.
 
-Identity disablement also revokes revocable central OAuth grants and prevents UserInfo disclosure for that identity, even when a previously issued access token is presented. Signed tokens already issued cannot be recalled from recipients and expire under their token policy. This does not change the independent revocation policy for Application Sessions.
+An operator disables a Central Identity through the Central Identity CLI. Disablement revokes only that identity's revocable OAuth access and refresh grants. After disablement, new exchanges of outstanding authorization codes and refresh tokens are rejected. Previously issued access tokens cannot read UserInfo or private profile images. Already-issued signed ID tokens cannot be recalled and expire under their token policy.
 
 Deleting a Central Identity does not cascade to Application Users, Application Sessions, or business records in Relying Parties. Each application applies its own retention and erasure policy; the deletion journey must clearly identify the separate application deletion requests rather than imply ecosystem-wide erasure.
 
