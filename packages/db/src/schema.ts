@@ -166,6 +166,19 @@ export const userInfoAccessAudit = pgTable(
   (table) => [index("userinfo_access_audit_expiry_idx").on(table.expiresAt).where(sql`not ${table.held}`)],
 );
 
+export const profileChangeAudit = pgTable(
+  "profile_change_audit",
+  {
+    id: text("id").primaryKey(),
+    actor: text("actor").notNull(),
+    subject: text("subject").notNull(),
+    event: text("event").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    held: boolean("held").notNull().default(false),
+  },
+  (table) => [index("profile_change_audit_expiry_idx").on(table.expiresAt).where(sql`not ${table.held}`)],
+);
 export const oauthResource = pgTable("oauth_resource", {
   id: text("id").primaryKey(),
   identifier: text("identifier").notNull().unique(),
