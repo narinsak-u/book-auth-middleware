@@ -57,6 +57,13 @@
       "when": 1796435780328,
       "tag": "0007_user_avatar",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796440739956,
+      "tag": "0008_subject_tombstone",
+      "breakpoints": true
     }
   ]
 }

@@ -27,6 +27,12 @@ export const user = pgTable("user", {
     .notNull(),
 });
 
+export const subjectTombstone = pgTable("subject_tombstone", {
+  subject: text("subject").primaryKey(),
+  deletedAt: timestamp("deleted_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+}, (table) => [index("subject_tombstone_expiry_idx").on(table.expiresAt)]);
+
 const bytea = customType<{ data: Buffer<ArrayBuffer> }>({ dataType: () => "bytea" });
 
 export const userAvatar = pgTable("user_avatar", {

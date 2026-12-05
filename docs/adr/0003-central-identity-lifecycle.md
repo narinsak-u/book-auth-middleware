@@ -17,3 +17,5 @@ After an authorized central deletion request, Central Identity immediately stops
 Irreversible Central Identity deletion requires recent reauthentication and explicit confirmation, not merely an active Central SSO Session. Credential and External Provider users both need an appropriate proof path; a person unable to reauthenticate uses Reviewed Recovery before deletion.
 
 The central deletion journey discloses that a minimal tombstone remains for at most 90 days. Deletion cannot ship until its retention basis and automatic purge procedure are reviewed and documented; Relying Party acknowledgment is not a prerequisite.
+
+The Portal offers deletion in development and test environments. Production deletion remains unavailable pending those reviews. The maintenance sweep runs on startup and hourly. The tombstone becomes eligible for purge one hour before the 90-day limit to allow for that interval.
