@@ -44,10 +44,10 @@ There is **no browser UI** for OIDC Client management; all operations are operat
 - **Callback validation (`validateOAuthRedirectURIs` & `allowedOAuthCallback`)**:
   - Requires `1` sign-in callback and at most `1` recovery callback (`1`–`2` URIs total).
   - URIs must be unique, share the exact same `origin`, and contain no query string (`?`), fragment (`#`), username, or password (`url.origin + url.pathname === uri`).
-  - Allowed protocols: `https:` always; `http://localhost:<port>` **only** when `NODE_ENV !== "production"` and `TEST_PRODUCTION !== "true"`. Rejects `http://127.0.0.1:...`, `http://other.localhost:...`, non-localhost HTTP, and any HTTP callback in production/test-production.
+  - Allowed protocols: `https:` always; `http://localhost` with an optional port **only** when `NODE_ENV !== "production"` and `TEST_PRODUCTION !== "true"`. The validator rejects `127.0.0.1`, other `*.localhost` hosts, non-localhost HTTP, and HTTP callbacks in production/test-production. It does not require an explicit localhost port.
 - **Provisioned client configuration (`provisionOAuthClient`)**:
   - Creates a temporary verified user, signs in internally to obtain an admin session, calls `auth.api.adminCreateOAuthClient`, detaches the client (`userId = null`), and deletes the temporary user, accounts, and sessions in `finally`.
-  - Sets `token_endpoint_auth_method: "client_secret_basic"`, `grant_types: ["authorization_code"]`, `response_types: ["code"]`, `scope: "openid email profile"`, `require_pkce: true`, `client_secret_expires_at: 0`, `skip_consent: true`, and `application_type: "native"` for `http://localhost:` callbacks or `"web"` otherwise.
+  - Sets `token_endpoint_auth_method: "client_secret_basic"`, authorization-code grant, code response, PKCE, and no client-secret expiry. Generic `provision:client` takes scopes and claims from `OIDC_CLIENT_SCOPES` and `OIDC_CLIENT_USERINFO_CLAIMS`; scopes default to `openid`, and claims default to empty. Only `openid`, `email`, and `profile` scopes and claims allowed by those scopes are accepted.
   - Prints `{ clientId, clientSecret, redirectURIs }` one-time to stdout. **Never save or print `clientSecret` into verification evidence or reports.**
 - **Duplicate provisioning behavior**: Calling `provision:client`, `provision:bidding`, or `provision:reading` again creates a brand-new `oauth_client` row with a new `clientId` and `clientSecret`; it does **not** deduplicate by `name` or modify existing clients.
 - **Callback retargeting (`retarget-oauth-client.ts`)**:
@@ -66,7 +66,7 @@ There is **no browser UI** for OIDC Client management; all operations are operat
 
 ### Automated unit test procedure
 
-1. Run `bun test apps/server/src/provision-oauth-client.test.ts` to verify `validateOAuthRedirectURIs` accepts exact HTTPS and dev-only `http://localhost` callbacks and rejects production HTTP, `127.0.0.1`, `*.localhost`, duplicates, >2 callbacks, cross-origin pairs, queries, fragments, and embedded credentials.
+1. Run `bun test apps/server/src/provision-oauth-client.test.ts` to verify exact callback validation, including dev-only localhost HTTP, and rejection of production HTTP, `127.0.0.1`, `*.localhost`, duplicates, more than two callbacks, cross-origin pairs, queries, fragments, and embedded credentials. Source validation accepts `http://localhost` with or without an explicit port; the test suite's coverage should be read separately from this source rule.
 
 ### Disposable CLI + HTTP procedure (Level 2 — inside disposable Compose project)
 
@@ -91,7 +91,6 @@ There is **no browser UI** for OIDC Client management; all operations are operat
 
 ## 7. Positive and negative scenarios
 
-| Scenario ID | Preconditions | Action | Expected behavior | Verification method | Required evidence | Known limitations |
 | --- | --- | --- | --- | --- | --- | --- |
 | `OIDCCLIENT-01` | Doctor passed on disposable Compose stack. | Provision a disposable client with `provision:client` (or `provision:bidding`/`provision:reading`), then query `/api/auth/relying-party-destination`. | CLI exits `0`, returns `clientId`, `clientSecret`, and `redirectURIs`, cleans up its temporary user, and `/api/auth/relying-party-destination` returns `200` with the exact origin. | CLI + HTTP check | Sanitized `proof.txt` noting CLI exit `0`, redacted `clientId` check, and HTTP `200` origin match (never record `clientSecret`). | CLI prints `clientSecret` to stdout; operator/agent must suppress or discard stdout from logs and evidence. |
 | `OIDCCLIENT-02` | Local repo checkout (`provision-oauth-client.test.ts`) or disposable stack. | Validate invalid callbacks (HTTP in production, `127.0.0.1`, `*.localhost`, duplicates, 3 URIs, cross-origin, query/fragment/credentials). | Validation throws and CLI exits non-zero without creating a client. | Unit test + CLI negative check | Unit test pass output and sanitized CLI non-zero exit note in `proof.txt`. | None. |
@@ -109,7 +108,7 @@ There is **no browser UI** for OIDC Client management; all operations are operat
 ## 9. Related implementation files
 
 - [apps/server/src/provision-oauth-client.ts](../../../../apps/server/src/provision-oauth-client.ts) (`allowedOAuthCallback`, `validateOAuthRedirectURIs`, `provisionOAuthClient`)
-- [apps/server/src/provision-client.ts](../../../../apps/server/src/provision-client.ts)
+- [apps/server/src/provision-client.ts](../../../../apps/server/src/provision-client.ts) (generic CLI approval defaults: `OIDC_CLIENT_SCOPES` defaults to `openid`; `OIDC_CLIENT_USERINFO_CLAIMS` defaults to empty)
 - [apps/server/src/provision-bidding.ts](../../../../apps/server/src/provision-bidding.ts)
 - [apps/server/src/provision-reading.ts](../../../../apps/server/src/provision-reading.ts)
 - [apps/server/src/retarget-oauth-client.ts](../../../../apps/server/src/retarget-oauth-client.ts)

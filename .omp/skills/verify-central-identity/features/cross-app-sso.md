@@ -21,7 +21,7 @@ Verify end-to-end Single Sign-On integration across all three independently oper
 - **Book Bidding (`../book-bidding`)**: `http://localhost:5173`
   - Registered sign-in callback: `http://localhost:5173/api/auth/callback/central-identity`
   - Registered recovery callback (when used): `http://localhost:5173/api/identity-recovery/callback`
-  - Documented automated browser test: `bun run test:oidc-browser` (`../book-bidding/scripts/test-oidc-browser.ts`)
+  - Documented browser-suite command: `bun run test:oidc-browser` in `../book-bidding`; the referenced source is absent in this workspace and must be inspected before attributing coverage or running it.
 - **Read in Peace (`../read-in-peace`)**: frontend `http://localhost:3001`, backend `http://localhost:3000` (proxied via frontend `/api/*`)
   - Registered sign-in callback: `http://localhost:3001/api/auth/callback/central-identity`
   - Registered recovery callback (when used): `http://localhost:3001/api/identity-recovery/callback`
@@ -54,7 +54,7 @@ All three sibling repositories must be present, running, and isolated — **do n
 
 ## 6. Verification procedures
 
-### Automated cross-app browser test (preferred when all three apps are ready)
+### Automated cross-app browser test (use only after source and all three apps are available)
 
 From `../book-bidding` (per [`README.md`](../../../../README.md) and [`docs/local-oauth-sso.md`](../../../../docs/local-oauth-sso.md)), with all three services running, provisioned, and backed by isolated databases:
 
@@ -70,7 +70,7 @@ From `../book-bidding` (per [`README.md`](../../../../README.md) and [`docs/loca
      bun run test:oidc-browser
    unset CENTRAL_IDENTITY_TEST_EMAIL CENTRAL_IDENTITY_TEST_PASSWORD
    ```
-2. Record pass/fail status and covered flows in `proof.txt` without logging credentials, cookies, codes, or tokens. Note that `test:oidc-browser` covers `CROSSAPP-01` through `CROSSAPP-05` (credential sign-in, SSO reuse, independent RP sessions, cookie separation, destination restoration, RP sign-out isolation, and re-authorization without re-entering credentials); it does **not** cover Google/GitHub sign-in, account recovery, or unlinked RP user rejection (`CROSSAPP-07`).
+2. Record actual pass/fail and covered IDs in `proof.txt` without logging credentials, cookies, codes, or tokens. The Book Bidding suite source is absent from this workspace, so no scenario coverage may be attributed to `test:oidc-browser` until the source is available and inspected. Cross-app scenarios remain `BLOCKED` without the RPs, their isolated databases, and provisioned clients; no current runtime result is claimed.
 
 ### Manual / managed WebKit cross-app verification (for `CROSSAPP-06` and `CROSSAPP-07`)
 
@@ -84,13 +84,13 @@ From `../book-bidding` (per [`README.md`](../../../../README.md) and [`docs/loca
 
 | Scenario ID | Preconditions | Action | Expected behavior | Verification method | Required evidence | Known limitations |
 | --- | --- | --- | --- | --- | --- | --- |
-| `CROSSAPP-01` | All 3 repos running with isolated DBs, provisioned clients, and verified test account. | Open a protected path on Book Bidding (`http://localhost:5173`), initiate sign-in, and authenticate at Central `/sign-in`. | Browser redirects through Central Identity, returns to Book Bidding callback, creates Book Bidding Application Session, and restores original requested path. | Automated browser test (`test:oidc-browser`) / Browser | Clean pre-login and post-login RP page snapshots/status notes; `test:oidc-browser` pass summary in `proof.txt`. | **BLOCKED** when Book Bidding or isolated environment is unavailable. |
-| `CROSSAPP-02` | `CROSSAPP-01` active Central SSO Session + Read in Peace running (`http://localhost:3001`) with isolated DB and provisioned client. | Open Read in Peace in the same browser profile and initiate sign-in. | Central Identity reuses the existing Central SSO Session without prompting for credentials; Read in Peace creates its own independent Application Session. | Automated browser test (`test:oidc-browser`) / Browser | Clean post-login Read in Peace snapshot/status note; `test:oidc-browser` pass summary in `proof.txt`. | **BLOCKED** when Read in Peace or isolated environment is unavailable. |
-| `CROSSAPP-03` | `CROSSAPP-01` and `CROSSAPP-02` active. | Inspect cookie separation and session independence across `:8080`, `:5173`, and `:3001`. | Each app uses a distinct cookie name; neither RP accepts the other RP's or Central Identity's cookie as its own Application Session. | Automated browser test (`test:oidc-browser`) | Sanitized assertion summary in `proof.txt` (cookie names only if needed; never cookie values). | **BLOCKED** without all 3 running services. |
-| `CROSSAPP-04` | `CROSSAPP-01` and `CROSSAPP-02` active. | Sign out of Book Bidding; check Read in Peace and Central Identity; then sign back into Book Bidding. Repeat sign-out on Read in Peace. | Signing out of one RP leaves the other RP's Application Session and Central SSO Session active; signing back into the signed-out RP completes via Central SSO Session without re-entering credentials. | Automated browser test (`test:oidc-browser`) / Browser | Sanitized step outcomes in `proof.txt`. | **BLOCKED** without all 3 running services. |
-| `CROSSAPP-05` | `CROSSAPP-01` and `CROSSAPP-02` active. | Open `http://localhost:8080/` and activate `Sign out of Central Identity`; reload both RPs; then sign out of one RP and start a new OIDC sign-in. | Central SSO Session ends (`get-session` returns `null`); both existing RP Application Sessions remain active; a new OIDC authorization prompts for credentials at `/sign-in`. | Browser (WebKit) | Clean Central signed-out snapshot + sanitized RP persistence and re-prompt notes in `proof.txt`. | **BLOCKED** without all 3 running services; not automatically asserted if `test:oidc-browser` only tests RP sign-out. |
-| `CROSSAPP-06` | All 3 repos running with isolated DBs; user navigates to a deep protected path (e.g., `/auctions/...` or protected Reading route). | Initiate OIDC login from a deep protected path on Book Bidding and/or Read in Peace. | After OIDC callback and Application Session creation, browser returns to the original requested relative path (not an arbitrary external URL). | Automated browser test (`test:oidc-browser`) / Browser | Clean post-redirect path note in `proof.txt` (query-stripped). | **BLOCKED** without running RPs. |
-| `CROSSAPP-07` | Isolated RP DB with an existing unlinked Application User sharing an email with a verified Central Identity. | Initiate OIDC sign-in to that RP using the Central Identity with the matching email. | RP rejects automatic email-based account linking/takeover and leaves existing Application User data intact. | RP automated test / Browser with isolated RP DB | Sanitized RP rejection assertion in `proof.txt`. | **BLOCKED** in Central-only checkout; enforcement lives in `book-bidding` and `read-in-peace` (not tested by `test:oidc-browser`). |
+| `CROSSAPP-01` | Central Identity and Book Bidding running with isolated databases, a provisioned Book Bidding client, and a verified test account. | Open Book Bidding's ordinary sign-in or protected landing route, initiate sign-in, and authenticate at Central `/sign-in`. | Browser returns through the Book Bidding callback and creates a Book Bidding Application Session. | Managed WebKit / external suite only after its source is available and inspected | Clean pre-login and post-login RP status notes; no suite coverage claim until source review. | **BLOCKED** when Book Bidding or its isolated environment is unavailable. Destination restoration is separately checked by `CROSSAPP-05`. |
+| `CROSSAPP-02` | `CROSSAPP-01` active Central SSO Session + Read in Peace running with its isolated DB and provisioned client. | Open Read in Peace in the same browser profile and initiate sign-in. | Central Identity reuses the existing Central SSO Session without prompting for credentials; Read in Peace creates its own independent Application Session. | Managed WebKit / external suite only after its source is available and inspected | Clean post-login Read in Peace status note; no suite coverage claim until source review. | **BLOCKED** when Read in Peace or its isolated environment is unavailable. |
+| `CROSSAPP-03` | Central Identity and both RPs running with isolated databases and active RP Application Sessions. | Inspect cookie separation and session independence across `:8080`, `:5173`, and `:3001`. | Each app uses a distinct cookie name; neither RP accepts the other RP's or Central Identity's cookie as its own Application Session. | Managed WebKit / external suite only after its source is available and inspected | Sanitized assertion summary (cookie names only if needed; never cookie values); no suite coverage claim until source review. | **BLOCKED** without all three apps and isolated DBs. |
+| `CROSSAPP-04` | `CROSSAPP-01` and `CROSSAPP-02` active with both RPs and Central SSO Session. | Sign out of Book Bidding; check Read in Peace and Central Identity; then sign back into Book Bidding. Repeat sign-out on Read in Peace. | Signing out of one RP leaves the other RP's Application Session and Central SSO Session active; signing back into the signed-out RP completes via Central SSO Session without re-entering credentials. | Managed WebKit / external suite only after its source is available and inspected | Sanitized step outcomes; no suite coverage claim until source review. | **BLOCKED** without all three apps running with isolated DBs. |
+| `CROSSAPP-05` | A Central SSO Session and one target RP session, with that RP's isolated DB and provisioned client (`CROSSAPP-01` for Book Bidding or `CROSSAPP-02` for Read in Peace). | Initiate sign-in from a deep protected path on the target RP. | After callback and Application Session creation, browser returns to the original requested relative path, not an arbitrary external URL. | Managed WebKit / external suite only after its source is available and inspected | Clean post-redirect path assertion (query-stripped); no suite coverage claim until source review. | **BLOCKED** without the target RP; external suite source is absent here. |
+| `CROSSAPP-06` | All 3 repos running with isolated DBs and active sessions. | Sign out of Central Identity and reload both RPs to confirm their sessions persist; then explicitly sign out of one RP and start a fresh OIDC authorization from it. | Central SSO Session ends while both RP Application Sessions initially remain active; after ending one RP session, a fresh authorization prompts for Central credentials. | Managed WebKit across all 3 apps | Clean Central signed-out status and sanitized RP persistence/re-prompt assertions. | **BLOCKED** without the RPs; the external suite source is unavailable, so its coverage is unknown. |
+| `CROSSAPP-07` | Central Identity and one RP running with an isolated RP DB containing an existing unlinked Application User that shares an email with a verified Central Identity. | Initiate OIDC sign-in to that RP using the Central Identity with the matching email. | RP rejects automatic email-based account linking/takeover and leaves existing Application User data intact. | RP automated test / Browser with isolated RP DB | Sanitized RP rejection assertion in `proof.txt`. | **BLOCKED** in this workspace because Book Bidding source/infrastructure and isolated RP runtime are unavailable; Read in Peace source config disables implicit linking, but no live scenario ran. |
 
 ## 8. Required evidence
 
@@ -101,16 +101,15 @@ From `../book-bidding` (per [`README.md`](../../../../README.md) and [`docs/loca
 ## 9. Related implementation files
 
 - [docs/local-oauth-sso.md](../../../../docs/local-oauth-sso.md) (local 3-app OIDC setup, callback table, `retarget:oauth-client` commands)
-- [docs/improvement.md](../../../../docs/improvement.md) (current HTTP local SSO status, `test-oidc-browser.ts` coverage, Read in Peace PG16 volume caveat)
+- [docs/improvement.md](../../../../docs/improvement.md) (historical local SSO status and test notes, not proof of current external test coverage; Read in Peace PG16 volume caveat)
 - [README.md](../../../../README.md) (connected projects table, OIDC sequence diagram, `bun run test:oidc-browser` invocation)
 - [apps/server/src/auth.ts](../../../../apps/server/src/auth.ts) (`cookiePrefix: "central-identity"` in dev, `oauthProvider` configuration)
 - [apps/web/src/portal.tsx](../../../../apps/web/src/portal.tsx) (central-only sign-out note and OIDC continuation)
-- External sibling repository files (outside this checkout): `../book-bidding/scripts/test-oidc-browser.ts`, Book Bidding and Read in Peace OIDC callback handlers.
+- External sibling repository sources: `../book-bidding/scripts/test-oidc-browser.ts` is absent from this workspace; Read in Peace source is available at [its Better Auth configuration](../../../../../read-in-peace/backend/src/iam/auth/better-auth.ts) and [identity-recovery service](../../../../../read-in-peace/backend/src/iam/identity-recovery/identity-recovery.service.ts). These sources do not prove full cross-app runtime behavior.
 
 ## 10. Related automated tests
 
-- External sibling test: `../book-bidding/scripts/test-oidc-browser.ts` (`bun run test:oidc-browser` from `../book-bidding`; also invoked inside [`scripts/cutover-rehearsal.sh`](../../../../scripts/cutover-rehearsal.sh) for synthetic HTTPS cutover/rollback rehearsal).
-- Central-only OIDC protocol tests in [apps/server/src/auth.test.ts](../../../../apps/server/src/auth.test.ts) cover IdP endpoints only, **not** RP Application Sessions.
+- External sibling test: `../book-bidding/scripts/test-oidc-browser.ts` is unavailable in this workspace and has not been source-inspected; do not claim it covers any scenario. Central-only OIDC protocol tests in [apps/server/src/auth.test.ts](../../../../apps/server/src/auth.test.ts) cover IdP endpoints only, **not** RP Application Sessions.
 
 ## 11. Gotchas and security boundaries
 
@@ -124,5 +123,5 @@ From `../book-bidding` (per [`README.md`](../../../../README.md) and [`docs/loca
 
 - Central-only portal sign-in, enrollment, recovery, and session checks (Level 1: `SIGNIN`, `ENROLL`, `RECOV`, `SESS`).
 - Detailed server-side OIDC protocol assertions without RPs (Level 2: `OIDCAUTH`, `OIDCCLIENT`, `OIDCTOKEN`).
-- External Provider (Google/GitHub) login during cross-app SSO (explicitly untested by `test:oidc-browser` and deferred for local HTTP).
+- External Provider (Google/GitHub) login during cross-app SSO; it is outside the current verification scope, and no claim is made about unavailable sibling test coverage.
 - Production cutover and `sso-edge` HTTPS ingress verification (Level 4: [`PRODREADY`](./production-readiness.md)).

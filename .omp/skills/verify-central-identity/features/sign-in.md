@@ -17,7 +17,7 @@ Central SSO Session inspection, persistence, and sign-out lifecycle checks live 
 ## 3. User-facing and operator-facing entry points
 
 - Browser portal: `GET /sign-in` (direct sign-in form; accepts optional `?verified=1`, `?error=EMAIL_NOT_VERIFIED`, `?error=...`, `?oauth_query=...`, signed `?client_id=...&sig=...`, or `?resume_client_id=...&resume_redirect_uri=...`).
-- Browser portal redirect: `GET /` redirects unauthenticated visitors to `/sign-in`; authenticated visitors see the active Central SSO Session panel (see [`SESS`](./session-management.md)).
+- Browser portal navigation: `GET /` client-navigates unauthenticated visitors to `/sign-in`; authenticated visitors see the active Central SSO Session panel (see [`SESS`](./session-management.md)).
 - Relying Party redirect: Following an RP's OIDC authorization redirect lands on `/sign-in` when no Central SSO Session exists.
 - HTTP API (Better Auth): `POST /api/auth/sign-in/email`, `POST /api/auth/sign-in/username`, `GET /api/auth/config`, `GET /api/auth/get-session`.
 
@@ -39,7 +39,7 @@ Central SSO Session inspection, persistence, and sign-out lifecycle checks live 
 - Server API `POST /api/auth/sign-in/username` returns the same HTTP status and response body for nonexistent usernames and wrong passwords.
 - When `/sign-in` loads with `?error=EMAIL_NOT_VERIFIED` (or `error_description` containing `email not verified`), the portal displays `Verify your email address before signing in.`. Any other `?error=` query displays `Sign-in was refused. Use the provider already linked to your identity; matching email never links accounts.`.
 - Rate limiting is enabled globally (`10` requests per `60s`) with stricter limits on `/sign-in/email` and `/sign-in/username` (`5` requests per `60s`).
-- `GET /api/auth/config` returns `{ oauthEnabled: true }` when `NODE_ENV !== "production"` or `TEST_PRODUCTION === "true"`, and `{ oauthEnabled: false }` in real production. The portal renders `Continue with Google` and `Continue with GitHub` whenever `oauthEnabled` is `true`, even if provider client IDs/secrets are empty.
+- `GET /api/auth/config` returns `{ oauthEnabled, identityDeletionEnabled }`. `oauthEnabled` is `true` when `NODE_ENV !== "production"` or `TEST_PRODUCTION === "true"` and is `false` in real production. `identityDeletionEnabled` is independently `true` for `NODE_ENV` `development` or `test`, or in `test-production`; it is `false` in real production. The portal renders `Continue with Google` and `Continue with GitHub` whenever `oauthEnabled` is `true`, even if provider credentials are empty. Identity deletion behavior is covered by [`PROFILE-06`](./profile-management.md).
 - On successful sign-in with an active `oauth_query` (or signed `client_id` + `sig`), the portal resumes `/api/auth/oauth2/authorize?<oauth_query>`. Without an OIDC request, it navigates to `/` and displays `Central SSO Session active`.
 - Successful and failed credential sign-ins emit sanitized JSON audit logs (`authentication.success` / `authentication.failure`, `action: "credential_sign_in"`, HTTP `status`) without credentials or identity fields.
 
@@ -87,7 +87,7 @@ Central SSO Session inspection, persistence, and sign-out lifecycle checks live 
 
 ## 10. Related automated tests
 
-- [apps/server/src/auth.test.ts](../../../../apps/server/src/auth.test.ts) (integration tests gated by `TEST_PROVIDER_URL` and `TEST_MAILPIT_URL`: `verifies open registration before username and email sign-in`, generic error parity for nonexistent vs. wrong-password username sign-in, `GET /api/auth/config` returning `{ oauthEnabled: true }`).
+- [apps/server/src/auth.test.ts](../../../../apps/server/src/auth.test.ts) (`verifies open registration before username and email sign-in`, generic error parity for nonexistent vs. wrong-password username sign-in, `GET /api/auth/config` returning `{ oauthEnabled: true }`). The suite-level HTTP group is skipped without `TEST_PROVIDER_URL`; only selected reset/email tests additionally require `TEST_MAILPIT_URL`.
 
 ## 11. Gotchas and security boundaries
 
