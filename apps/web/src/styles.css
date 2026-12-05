@@ -51,11 +51,11 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .form-panel h1, .form-panel h2 { margin: 0; color: #0f172a; font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 700; letter-spacing: -.025em; line-height: 1.25; }
 .form-intro { margin: 10px 0 24px; color: var(--muted); font-size: .875rem; line-height: 1.55; }
 .field-hint { margin: 0; color: var(--muted); font-size: .8125rem; line-height: 1.5; }
-.form-panel form { display: grid; gap: 8px; }
-.form-panel label { margin-top: 8px; color: var(--ink); font-size: .8125rem; font-weight: 600; line-height: 1.4; }
-.form-panel input { width: 100%; min-height: 48px; padding: 11px 14px; border: 1px solid var(--input-border); border-radius: 8px; background: #f8fafc; color: var(--ink); }
-.form-panel input:focus-visible { border-color: var(--blue); background: var(--surface); }
-.form-panel input:disabled { background: #f1f5f9; color: var(--muted); }
+.form-panel form, .profile-form { display: grid; gap: 8px; }
+.form-panel label, .profile-form label { margin-top: 8px; color: var(--ink); font-size: .8125rem; font-weight: 600; line-height: 1.4; }
+.form-panel input, .profile-form input, .profile-form select { width: 100%; min-height: 48px; padding: 11px 14px; border: 1px solid var(--input-border); border-radius: 8px; background: #f8fafc; color: var(--ink); }
+.form-panel input:focus-visible, .profile-form input:focus-visible, .profile-form select:focus-visible { border-color: var(--blue); background: var(--surface); }
+.form-panel input:disabled, .profile-form input:disabled, .profile-form select:disabled { background: #f1f5f9; color: var(--muted); }
 .button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; margin-top: 12px; padding: 12px 20px; border: 1px solid var(--blue); border-radius: 8px; background: var(--blue); color: #fff; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; transition: background-color 160ms ease, border-color 160ms ease; }
 .button:hover { border-color: var(--blue-hover); background: var(--blue-hover); color: #fff; }
 .button:disabled { border-color: #94a3b8; background: #94a3b8; color: #fff; cursor: wait; }
@@ -78,6 +78,12 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .profile-form { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border); }
 .profile-form input[aria-invalid="true"] { border-color: #b91c1c; }
 .signout-note { margin: 24px 0 12px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); color: var(--muted); font-size: .875rem; line-height: 1.6; }
+.client-access { margin: 24px 0 12px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink); font-size: .875rem; line-height: 1.6; }
+.client-access h2 { margin: 0; font-size: 1rem; }
+.client-access > p { margin: 8px 0; color: var(--muted); }
+.client-access ul { margin: 12px 0 0; padding-left: 20px; }
+.client-access li + li { margin-top: 10px; }
+.client-access li span { display: block; color: var(--muted); }
 .recovery-panel { width: 100%; max-width: 520px; margin: 64px auto; padding: clamp(28px, 5vw, 48px); border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 20px 50px rgb(15 44 77 / 8%); }
 .recovery-panel h1 { margin: 0; color: #0f172a; font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 700; letter-spacing: -.025em; line-height: 1.25; }
 .recovery-panel form { display: grid; gap: 8px; }

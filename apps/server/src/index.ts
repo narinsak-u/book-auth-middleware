@@ -1,15 +1,21 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { parseAccessTokenAuthorization } from "better-auth/oauth2";
 import { databaseReady, db, oauthClient, user } from "@central-identity/db";
 import * as JSONSchema from "effect/JSONSchema";
 import * as Schema from "effect/Schema";
 import { openapi } from "@elysia/openapi";
 import { Elysia } from "elysia";
 import { allowedOAuthCallback } from "./provision-oauth-client";
-import { auth } from "./auth";
+import { auth, identityDeletionEnabled } from "./auth";
+import { picturePath, purgeExpiredUserInfoAudit, readApprovedPicture } from "./userinfo-access-audit";
+import { purgeExpiredProfileChangeAudit } from "./profile-change-audit";
+import { purgeExpiredProfileEmails } from "./profile-email-change";
+import { purgeExpiredIdentityDeletion } from "./profile-identity-deletion";
+import { avatarRequestLimit, portalAvatarPath, profileAvatar } from "./profile-avatar";
 
 const oauthEnabled = process.env.NODE_ENV !== "production" || process.env.TEST_PRODUCTION === "true";
 const openApiEnabled = process.env.NODE_ENV === "development" && process.env.LOCAL_DEVELOPMENT === "true" && process.env.TEST_PRODUCTION !== "true";
-const configurationSchema = Schema.Struct({ oauthEnabled: Schema.Boolean });
+const configurationSchema = Schema.Struct({ oauthEnabled: Schema.Boolean, identityDeletionEnabled: Schema.Boolean });
 const healthLiveSchema = Schema.Struct({ status: Schema.Literal("live") });
 const healthReadySchema = Schema.Struct({ status: Schema.Literal("ready", "not_ready") });
 const destinationQuerySchema = Schema.Struct({
@@ -116,7 +122,8 @@ const accountApiPaths = {
   },
 };
 
-const app = new Elysia()
+const pictureHeaders = { "cache-control": "private, no-store", "x-content-type-options": "nosniff" };
+const app = new Elysia({ serve: { maxRequestBodySize: avatarRequestLimit } })
   .use(openapi({
     enabled: openApiEnabled,
     path: "/docs",
@@ -157,12 +164,57 @@ const app = new Elysia()
       status: response.status,
     }));
   })
-  .get("/api/auth/config", () => Schema.decodeUnknownSync(configurationSchema)({ oauthEnabled }), {
+  .get("/api/auth/config", () => Schema.decodeUnknownSync(configurationSchema)({ oauthEnabled, identityDeletionEnabled }), {
     detail: {
       tags: ["Local API"],
       summary: "Read local authentication configuration",
       responses: { 200: { description: "Current Central Identity configuration.", content: { "application/json": { schema: jsonSchema(configurationSchema) } } } },
     },
+  })
+  .get("/api/auth/portal/approved-clients", async ({ request }) => {
+    const headers = { "cache-control": "no-store", "content-type": "application/json" };
+    const session = await auth.api.getSession({ headers: request.headers });
+    if (!session) {
+      return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers });
+    }
+    const clients = await db.select({
+      name: oauthClient.name,
+      scopes: oauthClient.scopes,
+      claims: oauthClient.approvedUserInfoClaims,
+    }).from(oauthClient).where(and(
+      eq(oauthClient.skipConsent, true),
+      sql`${oauthClient.disabled} is not true`,
+      sql`${oauthClient.scopes} @> ARRAY['openid']::text[]`,
+    ));
+    return new Response(JSON.stringify({
+      clients: clients.map((client) => ({
+        name: client.name?.trim() || "Unnamed connected application",
+        claims: {
+          name: client.scopes?.includes("profile") === true && client.claims.includes("name"),
+          givenName: client.scopes?.includes("profile") === true && client.claims.includes("given_name"),
+          familyName: client.scopes?.includes("profile") === true && client.claims.includes("family_name"),
+          picture: client.scopes?.includes("profile") === true && client.claims.includes("picture"),
+          email: client.scopes?.includes("email") === true && client.claims.includes("email"),
+          emailVerified: client.scopes?.includes("email") === true && client.claims.includes("email_verified"),
+        },
+      })),
+    }), { headers });
+  })
+  .get(portalAvatarPath, ({ request }) => profileAvatar(request))
+  .post(portalAvatarPath, ({ request }) => profileAvatar(request), { parse: "none" })
+  .delete(portalAvatarPath, ({ request }) => profileAvatar(request), { parse: "none" })
+  .get(`${picturePath}/:subject`, async ({ request, params }) => {
+    const authorization = parseAccessTokenAuthorization(request.headers.get("authorization"));
+    if (authorization?.scheme !== "Bearer") {
+      return new Response(null, { status: 401, headers: { ...pictureHeaders, "www-authenticate": "Bearer" } });
+    }
+    const result = await readApprovedPicture(authorization.token, params.subject);
+    if (result.status !== 200) {
+      const headers = result.status === 401
+        ? { ...pictureHeaders, "www-authenticate": 'Bearer error="invalid_token"' } : pictureHeaders;
+      return new Response(null, { status: result.status, headers });
+    }
+    return new Response(result.bytes, { headers: { ...pictureHeaders, "content-type": "image/webp" } });
   })
   .get("/api/auth/relying-party-destination", async ({ query, set }) => {
     const parsed = Schema.decodeUnknownEither(destinationQuerySchema)(query);
@@ -232,5 +284,17 @@ const app = new Elysia()
   })
   .mount(auth.handler)
   .listen({ hostname: process.env.HOST ?? "0.0.0.0", port: Number(process.env.PORT ?? 3000) });
+
+function purgeExpiredData() {
+  void Promise.all([
+    purgeExpiredUserInfoAudit(db),
+    purgeExpiredProfileChangeAudit(db),
+    purgeExpiredProfileEmails(),
+    purgeExpiredIdentityDeletion(),
+  ]).catch(() => console.error("Identity retention sweep failed"));
+}
+
+purgeExpiredData();
+setInterval(purgeExpiredData, 60 * 60 * 1000).unref();
 
 console.log(`Central Identity listening on ${app.server?.hostname}:${app.server?.port}`);

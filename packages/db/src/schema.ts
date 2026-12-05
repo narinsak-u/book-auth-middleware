@@ -194,6 +194,7 @@ export const profileChangeAudit = pgTable(
   },
   (table) => [index("profile_change_audit_expiry_idx").on(table.expiresAt).where(sql`not ${table.held}`)],
 );
+
 export const oauthResource = pgTable("oauth_resource", {
   id: text("id").primaryKey(),
   identifier: text("identifier").notNull().unique(),

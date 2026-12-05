@@ -77,7 +77,6 @@ export async function provisionOAuthClient(
   approval: ClientApproval,
 ) {
   validateOAuthRedirectURIs(redirectURIs);
-  // Dynamic import is required so this privilege is set before auth initializes.
   process.env.OIDC_CLIENT_PROVISIONING = "true";
   const { auth } = await import("./auth");
   const baseURL = process.env.BETTER_AUTH_URL ?? "http://localhost:8080";
