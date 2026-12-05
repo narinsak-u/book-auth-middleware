@@ -8,6 +8,7 @@ import {
   jsonb,
   index,
   uniqueIndex,
+  customType,
 } from "drizzle-orm/pg-core";
 
 export const user = pgTable("user", {
@@ -24,6 +25,14 @@ export const user = pgTable("user", {
     .defaultNow()
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
+});
+
+const bytea = customType<{ data: Buffer<ArrayBuffer> }>({ dataType: () => "bytea" });
+
+export const userAvatar = pgTable("user_avatar", {
+  userId: text("user_id").primaryKey().references(() => user.id, { onDelete: "cascade" }),
+  bytes: bytea("bytes").notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
 export const session = pgTable(
