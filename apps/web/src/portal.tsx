@@ -4,7 +4,7 @@ import { confirmedLinkedProvider } from "./provider-link";
 import { SuccessToast } from "./success-toast";
 import { useEffect, useState, type FormEvent } from "react";
 
-type Session = { user: { email: string } } | null;
+type Session = { user: { email: string; name: string } } | null;
 
 function Brand() {
   return <a className="brand" href="/" aria-label="Central Identity home"><span className="brand-mark" aria-hidden="true">C</span><span>Central Identity</span></a>;
@@ -19,6 +19,19 @@ function SignOut({ email, allowLinking, linkedProvider }: { email: string; allow
     if (linkedProvider) setSuccess(`${linkedProvider === "google" ? "Google" : "GitHub"} account linked successfully.`);
   }, [linkedProvider]);
   const [messageError, setMessageError] = useState(false);
+  async function continueSignIn() {
+    setPending(true);
+    setMessageError(false);
+    setMessage("Continuing sign-in…");
+    try {
+      const { error } = await authClient.oauth2.continue({ postLogin: true });
+      if (error) throw error;
+    } catch {
+      setMessage("Your application request could not be resumed. Return to the application and start sign-in again.");
+      setMessageError(true);
+      setPending(false);
+    }
+  }
   async function link(provider: "google" | "github") {
     setPending(true);
     setMessageError(false);
@@ -51,9 +64,11 @@ function SignOut({ email, allowLinking, linkedProvider }: { email: string; allow
   }
   return <section className="session-panel" aria-labelledby="session-title" aria-busy={pending}>
     <span className="session-symbol" aria-hidden="true">{ended ? "✓" : "●"}</span>
-    <h1 id="session-title">{ended ? "Central SSO Session ended" : "Your Central Identity is ready."}</h1>
+    <h1 id="session-title">{ended ? "Central SSO Session ended" : name.trim() ? "Your Central Identity is ready." : "Choose your display name."}</h1>
     {!ended && <p className="signed-in-as">Signed in as <strong>{email}</strong></p>}
     {!ended && <p>Use this Central SSO Session to continue to a connected application. Each application keeps its own Application Session.</p>}
+    {!ended && <DisplayName name={name} onSave={onSaveName} disabled={pending} />}
+    {!ended && canContinue && <button className="button button-secondary" type="button" onClick={continueSignIn} disabled={pending || !name.trim()}>Continue to application</button>}
     {allowLinking && !ended && <div className="account-links"><p>Add another provider explicitly; email matching does not link accounts.</p><button className="button" type="button" onClick={() => link("google")} disabled={pending}>{pending ? "Please wait…" : "Link Google"}</button><button className="button button-secondary" type="button" onClick={() => link("github")} disabled={pending}>{pending ? "Please wait…" : "Link GitHub"}</button></div>}
     <div className="signout-note"><strong>Signing out here is central only.</strong><br />Existing Book Bidding and Read in Peace Application Sessions remain active until you sign out in each application or they expire.</div>
     {!ended && <button className="button button-secondary" type="button" onClick={signOut} disabled={pending}>{pending ? "Signing out…" : "Sign out of Central Identity"}</button>}
@@ -72,7 +87,7 @@ export function Portal({ mode }: { mode: "home" | "sign-in" }) {
 
   useEffect(() => {
     authClient.getSession()
-      .then(({ data }) => setSession(data?.user ? { user: { email: data.user.email } } : null))
+      .then(({ data }) => setSession(data?.user ? { user: { email: data.user.email, name: data.user.name } } : null))
       .catch(() => setSession(null));
   }, []);
   useEffect(() => {
@@ -81,8 +96,9 @@ export function Portal({ mode }: { mode: "home" | "sign-in" }) {
 
   const params = typeof window === "undefined" ? null : new URLSearchParams(window.location.search);
   const providerHint = params?.get("providerLinked") ?? null;
+  const sessionEmail = session?.user.email;
   useEffect(() => {
-    if (!providerHint || !session?.user || oauthEnabled !== true) {
+    if (!providerHint || !sessionEmail || oauthEnabled !== true) {
       setLinkedProvider(undefined);
       return;
     }
@@ -97,7 +113,7 @@ export function Portal({ mode }: { mode: "home" | "sign-in" }) {
     return () => {
       active = false;
     };
-  }, [providerHint, session, oauthEnabled]);
+  }, [providerHint, sessionEmail, oauthEnabled]);
   const isSignedAuthorizeRequest = params !== null && params.has("sig") && params.has("client_id");
   const oauthQuery = params?.get("oauth_query") ?? (isSignedAuthorizeRequest ? window.location.search.slice(1) : null);
   const hasAuthorizationRequest = oauthQuery !== null;
@@ -117,7 +133,7 @@ export function Portal({ mode }: { mode: "home" | "sign-in" }) {
     if (mode === "home" && session === null) window.location.replace("/sign-in");
   }, [mode, session]);
   useEffect(() => {
-    if (mode === "sign-in" && session?.user && !hasAuthorizationRequest && resume) {
+    if (mode === "sign-in" && session?.user.name.trim() && !hasAuthorizationRequest && resume) {
       const query = new URLSearchParams({ client_id: resume.clientId, redirect_uri: resume.redirectUri });
       void fetch(`/api/auth/relying-party-destination?${query}`)
         .then(async (response) => {

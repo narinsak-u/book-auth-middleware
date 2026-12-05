@@ -118,7 +118,11 @@ export const auth = betterAuth({
   },
   socialProviders: {
     ...(oauthEnabled && googleClientId && googleClientSecret ? {
-      google: { clientId: googleClientId, clientSecret: googleClientSecret },
+      google: {
+        clientId: googleClientId,
+        clientSecret: googleClientSecret,
+        overrideUserInfoOnSignIn: false,
+      },
     } : {}),
     ...(oauthEnabled && githubClientId && githubClientSecret ? {
       github: {
@@ -177,6 +181,11 @@ export const auth = betterAuth({
     oauthProvider({
       loginPage: "/sign-in",
       consentPage: "/oauth/consent",
+      postLogin: {
+        page: "/",
+        consentReferenceId: () => undefined,
+        shouldRedirect: async ({ user }) => !user.name.trim(),
+      },
       scopes: ["openid", "email", "profile"],
       // Native loopback defaults allow any port; these RPs require exact registered callbacks.
       validateRedirectUri: (uri, registeredUris) =>

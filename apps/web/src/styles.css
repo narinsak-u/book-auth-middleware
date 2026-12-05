@@ -75,6 +75,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .session-panel h1 { margin: 0; color: var(--ink); font-size: clamp(1.75rem, 4vw, 2.25rem); line-height: 1.25; }
 .session-panel > p { color: var(--muted); line-height: 1.6; }
 .session-panel .signed-in-as { margin: 20px 0 6px; color: var(--ink); }
+.profile-form { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--border); }
+.profile-form input[aria-invalid="true"] { border-color: #b91c1c; }
 .signout-note { margin: 24px 0 12px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas); color: var(--muted); font-size: .875rem; line-height: 1.6; }
 .recovery-panel { width: 100%; max-width: 520px; margin: 64px auto; padding: clamp(28px, 5vw, 48px); border: 1px solid var(--border); border-radius: 16px; background: var(--surface); box-shadow: 0 20px 50px rgb(15 44 77 / 8%); }
 .recovery-panel h1 { margin: 0; color: #0f172a; font-size: clamp(1.5rem, 2.5vw, 2rem); font-weight: 700; letter-spacing: -.025em; line-height: 1.25; }
