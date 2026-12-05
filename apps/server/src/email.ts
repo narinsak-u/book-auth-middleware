@@ -3,6 +3,7 @@ import { Resend } from "resend";
 
 type Environment = Record<string, string | undefined>;
 type Message = { to: string; subject: string; text: string };
+export type SendEmail = (message: Message) => Promise<void>;
 type ResendClient = {
   emails: {
     send(message: { from: string; to: string; subject: string; text: string }): Promise<{ error?: unknown }>;
@@ -20,7 +21,7 @@ export function createEmailSender(
   environment: Environment,
   productionRuntime: boolean,
   createResend: ResendFactory = (apiKey) => new Resend(apiKey),
-) {
+): SendEmail {
   const provider = required(environment, "EMAIL_PROVIDER");
   const expectedProvider = productionRuntime ? "resend" : "mailpit";
   if (provider !== expectedProvider) {
