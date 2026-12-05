@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { validateOAuthRedirectURIs } from "./provision-oauth-client";
+import { parseOAuthClientApproval, validateOAuthRedirectURIs } from "./provision-oauth-client";
 
 const signInCallback = "https://third.example.test/oidc/callback";
 const recoveryCallback = "https://third.example.test/recovery/callback";
@@ -33,5 +33,25 @@ describe("owned OAuth callback registration", () => {
     ]) {
       expect(() => validateOAuthRedirectURIs(callbacks)).toThrow();
     }
+  });
+});
+
+describe("OIDC client approval", () => {
+  test("approves only the requested claims, with subject implicit", () => {
+    expect(parseOAuthClientApproval("openid", "")).toEqual({
+      scopes: ["openid"],
+      approvedUserInfoClaims: [],
+    });
+    expect(parseOAuthClientApproval("openid profile", "name")).toEqual({
+      scopes: ["openid", "profile"],
+      approvedUserInfoClaims: ["name"],
+    });
+  });
+
+  test("rejects unrecognized scopes, internal claims, and claims outside approved scopes", () => {
+    expect(() => parseOAuthClientApproval("profile", "name")).toThrow();
+    expect(() => parseOAuthClientApproval("openid offline_access", "")).toThrow();
+    expect(() => parseOAuthClientApproval("openid profile", "username")).toThrow();
+    expect(() => parseOAuthClientApproval("openid profile", "email")).toThrow();
   });
 });

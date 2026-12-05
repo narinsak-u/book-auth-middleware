@@ -1,4 +1,4 @@
-import { provisionOAuthClient } from "./provision-oauth-client";
+import { legacyUserInfoApproval, provisionOAuthClient } from "./provision-oauth-client";
 
 const testProduction = process.env.TEST_PRODUCTION === "true";
 const production = process.env.NODE_ENV === "production" && !testProduction;
@@ -13,4 +13,4 @@ if (!redirectURI || !recoveryRedirectURI) {
   throw new Error("Set READING_OIDC_REDIRECT_URI and READING_RECOVERY_OIDC_REDIRECT_URI before provisioning in production");
 }
 
-await provisionOAuthClient("Read in Peace", "reading-oauth-provisioner", [redirectURI, recoveryRedirectURI]);
+await provisionOAuthClient("Read in Peace", "reading-oauth-provisioner", [redirectURI, recoveryRedirectURI], legacyUserInfoApproval);

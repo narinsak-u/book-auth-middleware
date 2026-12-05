@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   pgTable,
   text,
@@ -116,6 +116,7 @@ export const oauthClient = pgTable(
     enableEndSession: boolean("enable_end_session"),
     subjectType: text("subject_type"),
     scopes: text("scopes").array(),
+    approvedUserInfoClaims: text("approved_userinfo_claims").array().notNull().default([]),
     clientCredentialsScopes: text("client_credentials_scopes")
       .array()
       .default([]),
@@ -149,6 +150,20 @@ export const oauthClient = pgTable(
     metadata: jsonb("metadata"),
   },
   (table) => [index("oauthClient_userId_idx").on(table.userId)],
+);
+
+export const userInfoAccessAudit = pgTable(
+  "userinfo_access_audit",
+  {
+    id: text("id").primaryKey(),
+    clientId: text("client_id").notNull(),
+    subject: text("subject").notNull(),
+    scopes: text("scopes").array().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    held: boolean("held").notNull().default(false),
+  },
+  (table) => [index("userinfo_access_audit_expiry_idx").on(table.expiresAt).where(sql`not ${table.held}`)],
 );
 
 export const oauthResource = pgTable("oauth_resource", {

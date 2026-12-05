@@ -1,4 +1,53 @@
-import { closeDatabase } from "@central-identity/db";
+import { closeDatabase, db, oauthClient } from "@central-identity/db";
+import { and, eq, sql } from "drizzle-orm";
+
+export const oidcScopes = ["openid", "email", "profile"];
+export const userInfoClaimScopes: Readonly<Record<string, string | undefined>> = {
+  name: "profile",
+  given_name: "profile",
+  family_name: "profile",
+  picture: "profile",
+  email: "email",
+  email_verified: "email",
+};
+
+type ClientApproval = { scopes: string[]; approvedUserInfoClaims: string[] };
+
+export const legacyUserInfoApproval: ClientApproval = {
+  scopes: oidcScopes,
+  approvedUserInfoClaims: Object.keys(userInfoClaimScopes),
+};
+
+export function parseOAuthClientApproval(scopeList: string, claimList: string): ClientApproval {
+  const scopes = [...new Set(scopeList.trim().split(/\s+/))];
+  const approvedUserInfoClaims = [...new Set(claimList.trim().split(/\s+/).filter(Boolean))];
+  if (!scopes.includes("openid") || scopes.some((scope) => !oidcScopes.includes(scope))) {
+    throw new Error("OIDC client scopes must include openid and may include email or profile");
+  }
+  for (const claim of approvedUserInfoClaims) {
+    const scope = userInfoClaimScopes[claim];
+    if (!scope || !scopes.includes(scope)) {
+      throw new Error(`UserInfo claim is unknown or outside the approved scopes: ${claim}`);
+    }
+  }
+  return { scopes, approvedUserInfoClaims };
+}
+
+export async function updateOAuthClientApproval(clientId: string, approval: ClientApproval) {
+  try {
+    const [client] = await db.update(oauthClient)
+      .set({ ...approval, updatedAt: new Date() })
+      .where(and(
+        eq(oauthClient.clientId, clientId),
+        eq(oauthClient.skipConsent, true),
+        sql`${oauthClient.disabled} is not true`,
+      ))
+      .returning({ clientId: oauthClient.clientId });
+    if (!client) throw new Error("Approved, enabled OAuth client was not found");
+  } finally {
+    await closeDatabase();
+  }
+}
 
 export function allowedOAuthCallback(url: URL, production = process.env.NODE_ENV === "production" || process.env.TEST_PRODUCTION === "true") {
   return url.protocol === "https:" || (!production && url.protocol === "http:" && url.hostname === "localhost");
@@ -21,7 +70,12 @@ export function validateOAuthRedirectURIs(redirectURIs: string[], production = p
   }
 }
 
-export async function provisionOAuthClient(clientName: string, emailPrefix: string, redirectURIs: string[]) {
+export async function provisionOAuthClient(
+  clientName: string,
+  emailPrefix: string,
+  redirectURIs: string[],
+  approval: ClientApproval,
+) {
   validateOAuthRedirectURIs(redirectURIs);
   // Dynamic import is required so this privilege is set before auth initializes.
   process.env.OIDC_CLIENT_PROVISIONING = "true";
@@ -65,25 +119,20 @@ export async function provisionOAuthClient(clientName: string, emailPrefix: stri
           token_endpoint_auth_method: "client_secret_basic",
           grant_types: ["authorization_code"],
           response_types: ["code"],
-          scope: "openid email profile",
+          scope: approval.scopes.join(" "),
           require_pkce: true,
           client_secret_expires_at: 0,
-          skip_consent: true,
+          skip_consent: false,
         },
       });
       if (!client.client_id || !client.client_secret) {
         throw new Error("OAuth client creation did not return one-time client credentials");
       }
-      await context.adapter.update({
-        model: "oauthClient",
-        where: [{ field: "clientId", value: client.client_id }],
-        update: { userId: null },
-      });
-      const detached = await context.adapter.findOne<{ userId: string | null }>({
-        model: "oauthClient",
-        where: [{ field: "clientId", value: client.client_id }],
-      });
-      if (!detached || detached.userId) throw new Error("OAuth client was not detached from its temporary owner");
+      const [registered] = await db.update(oauthClient)
+        .set({ ...approval, userId: null, skipConsent: true, updatedAt: new Date() })
+        .where(and(eq(oauthClient.clientId, client.client_id), eq(oauthClient.userId, user.id)))
+        .returning({ clientId: oauthClient.clientId });
+      if (!registered) throw new Error("OAuth client was not approved and detached from its temporary owner");
       console.log(JSON.stringify({ clientId: client.client_id, clientSecret: client.client_secret, redirectURIs }, null, 2));
     } finally {
       await context.internalAdapter.deleteUserSessions(user.id);
